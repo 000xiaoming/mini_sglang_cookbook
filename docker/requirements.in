@@ -1,0 +1,14 @@
+# Offline Qwen3, FlashInfer, Linux x86_64, Python 3.12
+torch==2.9.1
+transformers==4.57.3
+flashinfer-python==0.5.3
+apache-tvm-ffi==0.1.9
+nvidia-cutlass-dsl==4.3.5
+torch-c-dlpack-ext==0.1.5
+accelerate
+msgpack
+pyzmq
+fastapi
+uvicorn
+prompt_toolkit
+openai

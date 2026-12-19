@@ -1,0 +1,9 @@
+*
+!fetch_cuda.py
+!requirements.lock
+!.cache/
+.cache/*
+!.cache/wheels/
+!.cache/wheels/*.whl
+!.cache/cuda/
+!.cache/cuda/*.tar.xz

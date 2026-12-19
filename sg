@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+book=$(cd "$(dirname "$0")" && pwd)
+root=$(dirname "$book")
+image=local/mini-sglang:9a91cfa-cu128
+case "${1:-run}" in
+    build)
+        shift
+        if [[ -d "$book/docker/.cache/wheels" && -d "$book/docker/.cache/cuda" ]] &&
+           docker image inspect local/minisgl-toolchain:py312 >/dev/null 2>&1; then
+            set -- --build-arg BASE=local/minisgl-toolchain:py312 "$@"
+        fi
+        exec docker build -t "$image" "$@" "$book/docker" ;;
+    fetch)
+        exec python3 "$book/docker/fetch_model.py" "$root/models/Qwen3-0.6B" ;;
+    run)
+        if (( $# )); then shift; fi
+        set -- python examples/02_qwen.py "$@" ;;
+    shell)
+        shift
+        set -- bash "$@" ;;
+    help|--help|-h)
+        echo 'sg build | fetch | run [prompt] [--trace] | shell | python <script>'
+        exit ;;
+esac
+test -f "$root/mini-sglang/python/minisgl/core.py" || { echo 'Missing ../mini-sglang. See README.md.' >&2; exit 1; }
+mkdir -p "$root/.cache/runtime" "$root/models"
+opts=()
+if [[ -t 0 && -t 1 ]]; then opts=(-it); fi
+exec docker run --rm "${opts[@]}" --gpus all --shm-size 1g \
+    --user "$(id -u):$(id -g)" -e HOME=/work/home \
+    -e MINISGL_DISABLE_OVERLAP_SCHEDULING="${MINISGL_DISABLE_OVERLAP_SCHEDULING:-1}" \
+    -v "$root/.cache/runtime:/work/home" \
+    -v "$root/mini-sglang:/work/mini-sglang:ro" \
+    -v "$root/models:/work/models:ro" \
+    -v "$book:/work/mini_sglang_cookbook" \
+    "$image" "$@"

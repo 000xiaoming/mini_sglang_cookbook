@@ -11,11 +11,21 @@ python3 examples/01_trace.py
 python3 examples/01_trace.py --max-tokens 1
 ```
 
+## [第 2 课 · 单卡运行 Qwen3-0.6B](docs/02-qwen.md)
+
+首次使用请先按[环境准备说明](docs/02-qwen.md#第一次准备)下载上游源码、构建 Docker 镜像并校验模型。准备好后，在本仓库根目录运行下面的实验。
+
+```bash
+./sg run "中国的首都是哪里？请只回答城市名。" --trace
+./sg run "A B C D" --raw --trace --max-tokens 3 --ignore-eos
+```
+
+先看模型的回答，再用第二条命令把每轮的输入数量、缓存长度和第 1 课对起来。示例读取本地模型，由 Mini-SGLang 调度，使用 FlashInfer 在 GPU 上执行。
+
 ## 后续实验计划
 
 | 顺序 | 想弄明白的问题 | 最小实验 |
 | --- | --- | --- |
-| 02 | 模型真的按这几轮运行吗？ | 单卡运行 Qwen3-0.6B，关闭调度重叠，打印每轮输入长度 |
 | 03 | 两个请求谁先结束？ | 让两个请求分别生成 1 和 3 个 token，跟踪 Batch 成员 |
 | 04 | token 的 K、V 写到了哪里？ | 从位置索引追到页表与 `out_loc` |
 | 05 | 同一段提示词会被算两遍吗？ | 对比两次请求的缓存命中长度 |
