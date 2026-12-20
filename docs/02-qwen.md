@@ -4,6 +4,10 @@
 
 上一课的表格是 Python 用加减法算出来的。这一课让 Mini-SGLang 加载 [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca)，从 GPU 前向计算前后的请求对象读取同样的字段。
 
+先看 [02_qwen.py](../examples/02_qwen.py) 的分工。`main()` 把文字交给分词器，得到真实的输入编号，再调用 `llm.generate()`。`TracedLLM._forward()` 在每轮计算前后读取计数，方便我们跟第一课的数字对比。
+
+**这次不用填 `--prompt-len`。** 第一课只知道你告诉它的长度，这次分词器会自己数。已经搭好环境的读者可以直接跳到[第一次问答](#先让模型回答一个问题)。
+
 ## 第一次准备
 
 以下命令在 Linux 或 WSL2 中运行。需要 Python 3.11 及以上、Git、Docker BuildKit、可供 Docker 使用的 NVIDIA GPU。这里使用 Linux x86_64、8 GB 显存的 RTX 3060 Ti。Windows 用户先启动 Docker Desktop，并开启对应发行版的 WSL 集成。
@@ -27,6 +31,8 @@ cd mini_sglang_cookbook
 
 ## 先让模型回答一个问题
 
+在手册根目录里，`./sg` 表示执行当前目录下的启动脚本。`run` 让它启动容器，运行 `examples/02_qwen.py`。引号内是一整段输入文字，`--trace` 表示把每轮进度也打印出来。去掉 `--trace` 仍能得到回答。
+
 ```bash
 ./sg run "中国的首都是哪里？请只回答城市名。" --trace
 ```
@@ -37,11 +43,23 @@ cd mini_sglang_cookbook
 
 ## 再做一次可数的实验
 
+这次想重现第一课的 4 个输入和 3 个新增。先看下面的选项为什么要这样组合。
+
+| 片段 | 作用 | 去掉它会怎样 |
+| --- | --- | --- |
+| `"A B C D"` | 要交给模型的实际文字，空格也会参与分词 | 脚本使用默认的中文问题 |
+| `--raw` | 直接给分词器原始文本 | 会加上聊天模板，输入长度可能大于 4 |
+| `--trace` | 打印每轮的进度 | 少了逐轮数据，仍能看到回答和总数 |
+| `--max-tokens 3` | 最多再选出 3 个 token | 这个示例的默认上限为 64 |
+| `--ignore-eos` | 本次实验忽略模型给出的结束信号 | 遇到结束符时可能在第 3 轮之前停止 |
+
+这三个无需填数字的开关里，`--raw` 控制输入处理，`--trace` 控制显示，`--ignore-eos` 控制提前停止。
+
 ```bash
 ./sg run "A B C D" --raw --trace --max-tokens 3 --ignore-eos
 ```
 
-`--raw` 跳过聊天模板，`--ignore-eos` 保证走足三轮。这里只关心每轮新输入的数量，生成的续写内容不作为正确性标准。
+这里只关心每轮新输入的数量。即使续写的文字不同，我们仍能核对长度。
 
 先找到第一行 `prefill`，再找两行 `decode`。如果第一轮有 N 个新输入，最后的 `cached_after` 应当是 N + 2，`length_after` 应当是 N + 3。把第一轮实际观察到的 N 代入第一课的 `--prompt-len`，对比两份输出。
 
@@ -55,7 +73,7 @@ decode   new_inputs=1  cached_after=5  length_after=6  remaining=1
 decode   new_inputs=1  cached_after=6  length_after=7  remaining=0
 ```
 
-逐行对照[第一课](01-first-token.md)。最后一个 G 已经采样出来，模型却只读到 F，所以缓存里只有 6 个位置。现在把 `--max-tokens 3` 改成 `--max-tokens 1`，猜猜哪两行会消失？
+第一行表示新读 4 个，累计算完 4 个，刚选出 E 后共 5 个，还需生成 2 个。字段的解释见[第一课的六列表格](01-first-token.md#现在看懂终端的六列)。最后一个 G 已经采样出来，模型却只读到 F，所以缓存里只有 6 个位置。现在把 `--max-tokens 3` 改成 `--max-tokens 1`，猜猜哪两行会消失？
 
 ## 观察点在哪里？
 

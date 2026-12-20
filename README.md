@@ -1,26 +1,16 @@
 # Mini-SGLang 单卡推理手册
 
-从一次请求开始，沿着 Python 调度循环，追到 GPU 读写 KV Cache 的位置。每一课先猜结果，再运行一个小实验，最后翻到对应的源码。
+假设模型读入 `A B C D`，再写出 `E F G`。看起来已经有 7 个 token，为什么缓存里只有 6 个位置？从这个例子出发，我们先认清各个文件的分工，再用纸笔推算，最后让真正的 Qwen3 验证。
 
-## [第 1 课 · 生成 3 个 token，需要几轮计算？](docs/01-first-token.md)
+## 从这里开始
 
-在本仓库根目录运行，Python 3.10 及以上即可。第一个实验只模拟请求长度，无需安装 PyTorch、启动 Docker 或下载模型。
+| 顺序 | 读这一课能弄明白什么 | 可以打开的文件 |
+| --- | --- | --- |
+| [00 · 认识 Mini-SGLang 源码目录](docs/00-source-map.md) | 官方源码、教学脚本和模型权重各放在哪里？谁在记录一次请求的进度？ | `mini-sglang/python/minisgl/core.py` |
+| [01 · 跟着一个请求走三轮](docs/01-first-token.md) | 为什么第一轮就能得到 E？怎么看懂输出的六列？两个参数分别控制什么？ | [01_trace.py](examples/01_trace.py) 只算长度 |
+| [02 · 观察真实 Qwen3 推理](docs/02-qwen.md) | 用同一组输入，对照显卡上的真实推理过程 | [02_qwen.py](examples/02_qwen.py) 运行模型 |
 
-```bash
-python3 examples/01_trace.py
-python3 examples/01_trace.py --max-tokens 1
-```
-
-## [第 2 课 · 单卡运行 Qwen3-0.6B](docs/02-qwen.md)
-
-首次使用请先按[环境准备说明](docs/02-qwen.md#第一次准备)下载上游源码、构建 Docker 镜像并校验模型。准备好后，在本仓库根目录运行下面的实验。
-
-```bash
-./sg run "中国的首都是哪里？请只回答城市名。" --trace
-./sg run "A B C D" --raw --trace --max-tokens 3 --ignore-eos
-```
-
-先看模型的回答，再用第二条命令把每轮的输入数量、缓存长度和第 1 课对起来。示例读取本地模型，由 Mini-SGLang 调度，使用 FlashInfer 在 GPU 上执行。
+**第一次读，从 [00](docs/00-source-map.md) 开始。** 前两课不需要安装依赖。已经看到 `1 prefill 4 4 5 2` 这一行，可以直接看[逐列解释](docs/01-first-token.md#现在看懂终端的六列)。
 
 ## 后续实验计划
 
